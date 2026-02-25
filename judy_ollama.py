@@ -48,7 +48,7 @@ OLLAMA_URL = "http://localhost:11434/api/generate"
 with st.sidebar:
     st.header("Settings")
     model = st.text_input("Model", value="llama3.2:3b")
-    temperature = st.slider("Temperature", 0.0, 1.2, 0.8, 0.1)
+    temperature = st.slider("Sweetness", 0.0, 1.2, 0.8, 0.1)
     st.markdown("---")
     if st.button("💖 Reset chat"):
         st.session_state.messages = [{"role": "system", "content": SYSTEM_PROMPT}]

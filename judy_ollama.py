@@ -78,7 +78,9 @@ Emoji behavior:
 - Prefer: 💖✨🥺😂😬😭🤝🔥👏
 """
 
-OLLAMA_URL = "http://localhost:11434/api/generate"
+OLLAMA_BASE_URL = "http://localhost:11434"
+OLLAMA_GENERATE_URL = f"{OLLAMA_BASE_URL}/api/generate"
+OLLAMA_CHAT_URL = f"{OLLAMA_BASE_URL}/v1/chat/completions"
 
 # ---------------- Memory ----------------
 DEFAULT_MEMORY = {
@@ -114,6 +116,28 @@ def memory_to_system_block(mem: dict) -> str:
     return "MEMORY:\n" + "\n".join(lines)
 
 # ---------------- Ollama call ----------------
+def call_ollama_v1(messages, model, temperature):
+    payload = {
+        "model": model,
+        "messages": messages,
+        "temperature": temperature,
+    }
+    r = requests.post(OLLAMA_CHAT_URL, json=payload, timeout=300)
+    r.raise_for_status()
+
+    data = r.json()
+    choices = data.get("choices") or []
+    if choices:
+        content = (choices[0].get("message") or {}).get("content", "").strip()
+        if content:
+            return content
+
+    raise RuntimeError(
+        "Ollama returned an empty response. Make sure your model is available, "
+        "for example: ollama pull llama3.2:3b"
+    )
+
+
 def call_ollama(messages, model, temperature):
     prompt_parts = []
     for m in messages:
@@ -135,8 +159,15 @@ def call_ollama(messages, model, temperature):
         "stream": False,
         "options": {"temperature": temperature},
     }
-    r = requests.post(OLLAMA_URL, json=payload, timeout=300)
-    r.raise_for_status()
+    r = requests.post(OLLAMA_GENERATE_URL, json=payload, timeout=300)
+
+    try:
+        r.raise_for_status()
+    except requests.HTTPError as e:
+        if e.response is not None and e.response.status_code == 404:
+            return call_ollama_v1(messages, model, temperature)
+        raise
+
     return r.json().get("response", "").strip()
 
 def typewriter(text: str, speed: float = 0.012):
